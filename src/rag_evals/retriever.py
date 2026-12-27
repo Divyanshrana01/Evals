@@ -1,24 +1,25 @@
-import os
 import re
 import glob
+import time
 
 from dotenv import load_dotenv
-from langchain_openai import OpenAIEmbeddings
+from langchain_cohere import CohereEmbeddings
 from langchain_chroma import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
 
-load_dotenv()  # loads OPENAI_API_KEY from .env
+load_dotenv()  # loads COHERE_API_KEY from .env
 
 DATA_DIR = "data"
 DB_DIR = "chroma_store"
+BATCH_SIZE = 250  # Cohere trial keys allow 100K tokens/min; 250 chunks is roughly 62K
 
 
 # 1. LOAD ---- read each transcript, throw away the VTT timestamps
 def load_transcripts():
 
     docs = []
-    for path in glob.glob(f"{DATA_DIR}/*.vtt"):
+    for path in sorted(glob.glob(f"{DATA_DIR}/*.vtt")):
         lines = []
         for line in open(path):
             line = line.strip()
@@ -36,10 +37,9 @@ def load_transcripts():
 
 # 2. BUILD ---- chunk, embed once, and keep it on disk so we don't re-embed
 def load_store():
-    embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
+    embeddings = CohereEmbeddings(model="embed-v4.0")
 
-    if os.path.exists(DB_DIR):
-        return Chroma(persist_directory=DB_DIR, embedding_function=embeddings)
+    store = Chroma(persist_directory=DB_DIR, embedding_function=embeddings)
 
     docs = load_transcripts()
 
@@ -48,7 +48,15 @@ def load_store():
         chunk_overlap=150,
     ).split_documents(docs)
 
-    return Chroma.from_documents(chunks, embeddings, persist_directory=DB_DIR)
+    # resume from what is already stored, so a failed run never leaves a half-built index
+    done = len(store.get(include=[])["ids"])
+    for i in range(done, len(chunks), BATCH_SIZE):
+        if i > done:
+            time.sleep(60)
+        store.add_documents(chunks[i : i + BATCH_SIZE])
+        print(f"indexed {min(i + BATCH_SIZE, len(chunks))}/{len(chunks)} chunks", flush=True)
+
+    return store
 
 
 def build_retriever():
@@ -60,7 +68,7 @@ if __name__ == "__main__":
 
     retriever = build_retriever()
 
-    results = retriever.invoke("what is regression testing?")
+    results = retriever.invoke("what is RAG?")
     
     for r in results:
         print(f"[Session {r.metadata['session']}] {r.page_content[:150]}...\n")
