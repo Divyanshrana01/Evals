@@ -16,5 +16,3 @@ wheels/
 chroma_store/
 .deepeval/
 
-# Course transcripts are not redistributed, see data/README.md
-data/*.vtt
