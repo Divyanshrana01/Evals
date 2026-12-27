@@ -1,0 +1,29 @@
+[project]
+name = "rag-evals"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Divyansh Rana", email = "divyanshr141@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "chromadb>=1.5.9",
+    "deepeval>=4.3.7",
+    "langchain-chroma>=1.2.0",
+    "langchain-cohere>=0.6.0",
+    "langchain-core>=1.9.7",
+    "langchain-openai>=1.8.11",
+    "langchain-text-splitters>=1.2.0",
+    "openai>=3.76.1",
+    "pytest>=9.2.0",
+    "python-dotenv>=1.2.5",
+    "sentence-transformers>=6.3.0",
+]
+
+[project.scripts]
+rag-evals = "rag_evals:main"
+
+[build-system]
+requires = ["uv_build>=0.12.6,<0.13.0"]
+build-backend = "uv_build"
